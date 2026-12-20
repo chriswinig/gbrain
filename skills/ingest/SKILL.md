@@ -1,6 +1,12 @@
 ---
 name: ingest
 description: "Ingest meetings, articles, media, documents, and conversations into the brain."
+triggers:
+  - ingest
+  - import
+  - meeting notes
+  - documents
+  - conversation
 ---
 
 # Ingest Skill
