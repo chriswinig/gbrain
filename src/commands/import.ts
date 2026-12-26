@@ -1,4 +1,4 @@
-import { readdirSync, lstatSync, existsSync } from 'fs';
+import { readdirSync, lstatSync, existsSync, mkdirSync } from 'fs';
 import { execFileSync } from 'child_process';
 import { isAbsolute, join, relative, resolve, sep } from 'path';
 import { cpus, totalmem } from 'os';
@@ -533,18 +533,18 @@ export async function runImport(
     // 100-boundary may be hours away; any kill before it discards every file
     // since the last boundary and the run can never converge.
     const nowMs = Date.now();
-    const dueByCount = completed.size > 0 && completed.size % 100 === 0;
-    const dueByTime = completed.size > lastCheckpointSize
-      && nowMs - lastCheckpointMs >= CHECKPOINT_MAX_INTERVAL_MS;
-    if (dueByCount || dueByTime) {
-      lastCheckpointMs = nowMs;
-      lastCheckpointSize = completed.size;
+    // A run of failures can leave the count at a saved boundary indefinitely,
+    // including immediately after resume. Never sort and rewrite the same set.
+    const advanced = completed.size > lastCheckpointSize;
+    const dueByCount = completed.size % 100 === 0;
+    const dueByTime = nowMs - lastCheckpointMs >= CHECKPOINT_MAX_INTERVAL_MS;
+    if (advanced && (dueByCount || dueByTime)) {
       const cpDir = gbrainPath();
       if (!existsSync(cpDir)) {
-        try { const { mkdirSync } = await import('fs'); mkdirSync(cpDir, { recursive: true }); }
+        try { mkdirSync(cpDir, { recursive: true }); }
         catch { /* non-fatal */ }
       }
-      saveCheckpoint(checkpointPath, {
+      const saved = saveCheckpoint(checkpointPath, {
         schema_version: 1,
         owner: 'gbrain',
         kind: 'import',
@@ -552,6 +552,8 @@ export async function runImport(
         completedPaths: Array.from(completed),
         timestamp: new Date().toISOString(),
       });
+      lastCheckpointMs = nowMs; // Rate-limit timed attempts even on storage errors.
+      if (saved) lastCheckpointSize = completed.size;
     }
   }
 
@@ -634,7 +636,6 @@ export async function runImport(
     try {
       const cpDir = gbrainPath();
       if (!existsSync(cpDir)) {
-        const { mkdirSync } = await import('fs');
         mkdirSync(cpDir, { recursive: true });
       }
       saveCheckpoint(checkpointPath, {

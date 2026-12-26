@@ -123,7 +123,7 @@ export function loadCheckpoint(path: string, currentDir: string): ImportCheckpoi
  * is cheap because `importFile` short-circuits unchanged files via
  * `content_hash`.
  */
-export function saveCheckpoint(path: string, cp: ImportCheckpoint): void {
+export function saveCheckpoint(path: string, cp: ImportCheckpoint): boolean {
   try {
     const tmp = `${path}.tmp`;
     // Sort for stable serialization — keeps diffs across snapshots minimal
@@ -138,8 +138,9 @@ export function saveCheckpoint(path: string, cp: ImportCheckpoint): void {
     };
     writeFileSync(tmp, JSON.stringify(payload));
     renameSync(tmp, path);
+    return true;
   } catch {
-    /* non-fatal: lost checkpoint just means re-walk on next run */
+    return false; // Keep the previous progress marker so the caller can retry.
   }
 }
 
