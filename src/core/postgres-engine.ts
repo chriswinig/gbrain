@@ -82,7 +82,7 @@ import * as db from './db.ts';
 import { ConnectionManager, DEFAULT_DIRECT_POOL_SIZE } from './connection-manager.ts';
 import { logConnectionEvent } from './connection-audit.ts';
 import { drainBackgroundWorkBeforeDisconnect } from './background-work.ts';
-import { validateSlug, contentHash, isBlankBody, rowToPage, rowToStalePage, rowToChunk, rowToSearchResult, parseEmbedding, tryParseEmbedding, isUndefinedTableError, warnOncePerProcess } from './utils.ts';
+import { validateSlug, contentHash, isBlankBody, type PageSummary, PAGE_SUMMARY_COLUMNS, rowToPageSummary, rowToPage, rowToStalePage, rowToChunk, rowToSearchResult, parseEmbedding, tryParseEmbedding, isUndefinedTableError, warnOncePerProcess } from './utils.ts';
 import { resolveBoostMap, resolveHardExcludes } from './search/source-boost.ts';
 import { buildSourceFactorCase, buildHardExcludeClause, buildVisibilityClause, buildBestPerPagePoolCte, buildOrFallbackWebsearchQuery, boundWebsearchQuery } from './search/sql-ranking.ts';
 import { unverifiedExtractionFragment } from './extraction-review.ts';
@@ -1556,15 +1556,13 @@ export class PostgresEngine implements BrainEngine {
     });
   }
 
-  async listPages(filters?: PageFilters): Promise<Page[]> {
+  listPages(filters: PageFilters, projection: 'summary'): Promise<PageSummary[]>;
+  listPages(filters?: PageFilters): Promise<Page[]>;
+  async listPages(filters?: PageFilters, projection?: 'summary'): Promise<PageSummary[]> {
     const sql = this.sql;
     const limit = filters?.limit || 100;
     const offset = filters?.offset || 0;
     const updatedAfter = filters?.updated_after;
-
-    // postgres.js sql.unsafe is awkward for conditional WHERE; use raw query branching.
-    // The 4 dimensions (type, tag, updated_after, none) cross-product into 8 cases;
-    // we use postgres.js's tagged-template chaining via sql`` fragments instead.
 
     // Build conditions with sql fragments. postgres.js supports fragment composition.
     const typeCondition = filters?.type ? sql`AND p.type = ${filters.type}` : sql``;
@@ -1612,25 +1610,23 @@ export class PostgresEngine implements BrainEngine {
     // `app.scopes` from filters; when disabled, it's a pass-through.
     return await this.withScopedReadTransaction(filters?.sourceIds, filters?.sourceId, async (tx) => {
       const rows = await tx`
-        SELECT p.* FROM pages p
+        SELECT ${projection === 'summary' ? tx.unsafe(PAGE_SUMMARY_COLUMNS) : tx`p.*`} FROM pages p
         ${tagJoin}
         WHERE 1=1 ${typeCondition} ${tagCondition} ${updatedCondition} ${slugCondition} ${sourceCondition} ${deletedCondition} ${effectiveAfterCondition} ${effectiveBeforeCondition}
         ORDER BY ${orderBy} LIMIT ${limit} OFFSET ${offset}
       `;
-      return rows.map(rowToPage);
+      return projection === 'summary' ? rows.map(rowToPageSummary) : rows.map(rowToPage);
     });
   }
 
-  async getAllSlugs(opts?: { sourceId?: string }): Promise<Set<string>> {
-    // RLS scope binding (opt-in via GBRAIN_RLS_SCOPE_BINDING).
+  async getAllSlugs(opts?: { sourceId?: string; candidates?: string[] }): Promise<Set<string>> {
+    if (opts?.candidates?.length === 0) return new Set();
+    // Preserve the same source and soft-delete visibility as a full slug index.
     return await this.withScopedReadTransaction(undefined, opts?.sourceId, async (tx) => {
-      // v0.31.8 (D12): two-branch. See pglite-engine.ts:getAllSlugs for context.
-      if (opts?.sourceId) {
-        const rows = await tx`SELECT slug FROM pages WHERE source_id = ${opts.sourceId}`;
-        return new Set(rows.map((r: Record<string, unknown>) => r.slug as string));
-      }
-      const rows = await tx`SELECT slug FROM pages`;
-      return new Set(rows.map((r: Record<string, unknown>) => r.slug as string));
+      const scope = opts?.sourceId ? tx`AND source_id = ${opts.sourceId}` : tx``;
+      const wanted = opts?.candidates ? tx`AND slug = ANY(${opts.candidates}::text[])` : tx``;
+      const rows = await tx<{ slug: string }[]>`SELECT slug FROM pages WHERE true ${scope} ${wanted}`;
+      return new Set(rows.map(r => r.slug));
     });
   }
 
