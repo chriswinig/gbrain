@@ -1323,6 +1323,20 @@ describeBoth('Engine parity — unscoped getPage multi-source tiebreak', () => {
     await teardownDB();
   }, 30_000);
 
+  test('listEmbeddingPages scopes duplicate slugs without fetching bodies', async () => {
+    for (const eng of [pgEngine, pgliteEngine]) {
+      const rows = await eng.listEmbeddingPages({ sourceId: 'archive', limit: 100 });
+      const page = rows.find(r => r.slug === 'tiebreak/with-default');
+      expect(page?.source_id).toBe('archive');
+      expect(page?.title).toBe('archive row');
+      expect(page).not.toHaveProperty('compiled_truth');
+      expect(page).not.toHaveProperty('timeline');
+      const all = await eng.listEmbeddingPages({ limit: 100 });
+      expect(all.filter(r => r.slug === 'tiebreak/with-default').map(r => r.source_id).sort())
+        .toEqual(['archive', 'default']);
+    }
+  });
+
   test('unscoped getPage prefers the default-source row on both engines', async () => {
     for (const eng of [pgEngine, pgliteEngine]) {
       const page = await eng.getPage('tiebreak/with-default');

@@ -959,14 +959,14 @@ async function embedAll(
   // resolved cap instead of adding a separate permit.
   const pacer = staleOpts?.pacer ?? createNoopPacer();
 
-  // v0.31.12: when sourceId is set, scope listPages to that source.
+  // Keep the source and wrapping context, leaving bodies in the database.
   // v0.41 (D8 + Codex r2 #11): apply embed-skip filter via the shared
   // helper so the `--all` path honors `frontmatter.embed_skip` the same
   // way the `--stale` path does. Without this filter, `gbrain embed --all`
   // (common after model swaps) re-embeds every soft-blocked page,
   // defeating the soft-block. Filtering JS-side here mirrors the SQL-side
   // filter that listStaleChunks/countStaleChunks apply on --stale.
-  const allPages = await engine.listPages({ limit: 100000, ...(sourceId && { sourceId }) });
+  const allPages = await engine.listEmbeddingPages({ limit: 100000, ...(sourceId && { sourceId }) });
   const pages = filterOutEmbedSkipped(allPages);
   const skippedByEmbedSkip = allPages.length - pages.length;
   if (skippedByEmbedSkip > 0) {

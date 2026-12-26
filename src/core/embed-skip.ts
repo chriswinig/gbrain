@@ -1,3 +1,8 @@
+import type { Page } from './types.ts';
+
+/** Body-free work list for embed --all. Only the skip marker is projected from frontmatter. */
+export type EmbeddingPage = Pick<Page, 'source_id' | 'slug' | 'title' | 'contextual_retrieval_mode' | 'frontmatter'>;
+
 /**
  * Embed-skip predicate: the single source of truth for "should this
  * page be skipped during embedding?"
@@ -53,6 +58,11 @@
 /** The frontmatter key name. Treat as a stable contract — renaming
  *  this means rewriting every consumer of the skip semantic. */
 export const EMBED_SKIP_KEY = 'embed_skip';
+
+// Keep the skip decision in filterOutEmbedSkipped, including its null-marker semantics.
+// Select only fields consumed by the --all workers, never the full page or metadata.
+export const EMBEDDING_PAGE_COLUMNS = `p.source_id, p.slug, p.title, p.contextual_retrieval_mode,
+  jsonb_build_object('${EMBED_SKIP_KEY}', p.frontmatter -> '${EMBED_SKIP_KEY}') AS frontmatter`;
 
 /** SQL fragment that excludes pages with the embed-skip marker.
  *  Callers must already JOIN `pages` (aliased as `p`) — the bare

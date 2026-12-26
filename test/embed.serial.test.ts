@@ -94,7 +94,7 @@ describe('runEmbed --all (parallel)', () => {
     );
 
     const engine = mockEngine({
-      listPages: async () => pages,
+      listEmbeddingPages: async () => pages,
       getChunks: async (slug: string) => chunksBySlug.get(slug) || [],
       upsertChunks: async () => {},
     });
@@ -119,7 +119,7 @@ describe('runEmbed --all (parallel)', () => {
       ]),
     );
     const engine = mockEngine({
-      listPages: async () => pages,
+      listEmbeddingPages: async () => pages,
       getChunks: async (slug: string) => chunksBySlug.get(slug) || [],
       upsertChunks: async () => {},
     });
@@ -146,7 +146,7 @@ describe('runEmbed --all (parallel)', () => {
       ]),
     );
     const engine = mockEngine({
-      listPages: async () => pages,
+      listEmbeddingPages: async () => pages,
       getChunks: async (slug: string) => chunksBySlug.get(slug) || [],
       upsertChunks: async () => {},
     });
@@ -212,7 +212,7 @@ describe('runEmbed --all (parallel)', () => {
     );
 
     const engine = mockEngine({
-      listPages: async () => pages,
+      listEmbeddingPages: async () => pages,
       getChunks: async (slug: string) => chunksBySlug.get(slug) || [],
       upsertChunks: async () => {},
     });
@@ -281,7 +281,7 @@ describe('runEmbedCore --dry-run never calls the embedding model', () => {
     const engine = mockEngine({
       countStaleChunks: async () => 6,
       listStaleChunks: async () => stale,
-      listPages: async () => pages,
+      listEmbeddingPages: async () => pages,
       getChunks: async (slug: string) => chunksBySlug.get(slug) || [],
       upsertChunks: async (slug: string) => { upserts.push(slug); },
     });
@@ -315,7 +315,7 @@ describe('runEmbedCore --dry-run never calls the embedding model', () => {
     const engine = mockEngine({
       countStaleChunks: async () => stale.length,
       listStaleChunks: async () => stale,
-      listPages: async () => [{ slug: 'a' }, { slug: 'b' }, { slug: 'c' }],
+      listEmbeddingPages: async () => [{ slug: 'a' }, { slug: 'b' }, { slug: 'c' }],
       getChunks: async () => [],
     });
 
@@ -440,6 +440,7 @@ describe('runEmbedCore --stale egress fix (SQL-side filter)', () => {
     let listStaleCalled = false;
     const engine = mockEngine({
       countStaleChunks: async () => 0,
+      listEmbeddingPages: async () => { listPagesCalled = true; return []; },
       listPages: async () => { listPagesCalled = true; return []; },
       getChunks: async () => { getChunksCalled = true; return []; },
       listStaleChunks: async () => { listStaleCalled = true; return []; },
@@ -482,6 +483,7 @@ describe('runEmbedCore --stale egress fix (SQL-side filter)', () => {
     const engine = mockEngine({
       countStaleChunks: async () => 3,
       listStaleChunks: async () => stale,
+      listEmbeddingPages: async () => { listPagesCalled = true; return []; },
       listPages: async () => { listPagesCalled = true; return []; },
       getChunks: async (slug: string) => fullChunks[slug] || [],
       upsertChunks: async (slug: string, chunks: any[]) => { upsertCalls.push({ slug, chunks }); },
@@ -535,7 +537,7 @@ describe('runEmbedCore --stale egress fix (SQL-side filter)', () => {
     expect(result.dryRun).toBe(true);
   });
 
-  test('--all (non-stale) path is byte-identical: walks listPages and embeds every chunk', async () => {
+  test('--all (non-stale) path is byte-identical: walks metadata and embeds every chunk', async () => {
     // Regression guard for the legacy --all path. Behavior must be byte-identical
     // to pre-fix: listPages + per-page getChunks + embed every chunk.
     const { runEmbedCore } = await import('../src/commands/embed.ts');
@@ -550,7 +552,7 @@ describe('runEmbedCore --stale egress fix (SQL-side filter)', () => {
     const engine = mockEngine({
       countStaleChunks: async () => { countStaleCalled = true; return 1; },
       listStaleChunks: async () => { listStaleCalled = true; return []; },
-      listPages: async () => pages,
+      listEmbeddingPages: async () => pages,
       getChunks: async (slug: string) => chunksBySlug.get(slug) || [],
       upsertChunks: async () => {},
     });
@@ -961,7 +963,7 @@ describe('runEmbed preserves code-chunk metadata across re-embed (regression for
   test('--all (full re-embed) carries code metadata into upsertChunks', async () => {
     let upsertChunkArgs: any[] | null = null;
     const engine = mockEngine({
-      listPages: async () => [{ slug: 'code-page' }],
+      listEmbeddingPages: async () => [{ slug: 'code-page' }],
       getChunks: async () => [fullCodeChunk],
       upsertChunks: async (_slug: string, chunks: any[]) => { upsertChunkArgs = chunks; },
     });
