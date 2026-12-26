@@ -167,7 +167,7 @@ describe('saveCheckpoint', () => {
       completedPaths: ['a.md', 'b.md', 'c.md'],
       timestamp: '2026-05-14T00:00:00Z',
     };
-    saveCheckpoint(cpPath, cp);
+    expect(saveCheckpoint(cpPath, cp)).toBe(true);
     const loaded = loadCheckpoint(cpPath, '/tmp/example-brain');
     expect(loaded?.completedPaths).toEqual(['a.md', 'b.md', 'c.md']);
     expect(loaded?.dir).toBe('/tmp/example-brain');
@@ -205,16 +205,14 @@ describe('saveCheckpoint', () => {
   test('non-fatal on write failure (path under non-existent dir)', () => {
     // Should NOT throw, just silently skip the write.
     const badPath = join(workDir, 'does-not-exist', 'cp.json');
-    expect(() =>
-      saveCheckpoint(badPath, {
-        schema_version: 1,
-        owner: 'gbrain',
-        kind: 'import',
-        dir: '/tmp/example-brain',
-        completedPaths: ['a.md'],
-        timestamp: '2026-05-14T00:00:00Z',
-      }),
-    ).not.toThrow();
+    expect(saveCheckpoint(badPath, {
+      schema_version: 1,
+      owner: 'gbrain',
+      kind: 'import',
+      dir: '/tmp/example-brain',
+      completedPaths: ['a.md'],
+      timestamp: '2026-05-14T00:00:00Z',
+    })).toBe(false);
     expect(existsSync(badPath)).toBe(false);
   });
 });

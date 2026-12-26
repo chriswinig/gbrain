@@ -149,6 +149,31 @@ describe('runImport checkpoint resume — v0.33.2 path-based', () => {
     });
   }, 30_000);
 
+  test('failures at an already saved 100-file boundary do not rewrite the checkpoint', async () => {
+    await withEnv({ GBRAIN_HOME: workspace }, async () => {
+      const saved = JSON.stringify({
+        dir: brainDir,
+        completedPaths: Array.from({ length: 100 }, (_, i) => `done-${i}.md`),
+        timestamp: '2026-05-14T00:00:00Z',
+      });
+      writeFileSync(cpPath, saved);
+      for (const name of ['retry-a', 'retry-b']) {
+        writeBrainFile(`${name}.md`, validMarkdown(name));
+        chmodSync(join(brainDir, `${name}.md`), 0o000);
+      }
+
+      const result = await runImport(engine, [brainDir, '--no-embed']);
+      expect(result.errors).toBe(2);
+      expect(readFileSync(cpPath, 'utf8')).toBe(saved);
+
+      // No failed path was marked complete. Both must still be retried.
+      for (const name of ['retry-a', 'retry-b']) chmodSync(join(brainDir, `${name}.md`), 0o600);
+      const retry = await runImport(engine, [brainDir, '--no-embed']);
+      expect(retry.imported).toBe(2);
+      expect(existsSync(cpPath)).toBe(false);
+    });
+  }, 30_000);
+
   test('interrupted run preserves its tail below the 100-file boundary', async () => {
     // The periodic checkpoint save fires on `completed.size % 100 === 0`. With
     // fewer than 100 successful files there is no boundary to hit, so before
