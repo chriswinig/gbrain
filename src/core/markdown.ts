@@ -529,6 +529,8 @@ export function splitBody(body: string): { compiled_truth: string; timeline: str
  * shape) so the frontmatter's `---` delimiters can't false-positive rule 3.
  */
 export function findTimelineSplitIndex(lines: string[]): number {
+  // A nonblank prefix exists exactly when the first content line precedes i.
+  const firstContent = lines.findIndex(line => line.trim().length > 0);
   for (let i = 0; i < lines.length; i++) {
     const trimmed = lines[i].trim();
 
@@ -541,8 +543,7 @@ export function findTimelineSplitIndex(lines: string[]): number {
     }
 
     if (trimmed === '---') {
-      const beforeContent = lines.slice(0, i).join('\n').trim();
-      if (beforeContent.length === 0) continue;
+      if (i <= firstContent) continue;
 
       for (let j = i + 1; j < lines.length; j++) {
         const next = lines[j].trim();
@@ -574,6 +575,8 @@ const DATED_BULLET_RE = /^\s*[-*+]\s+\**\d{4}\b/;
  * included, next H2 excluded) or null.
  */
 function findBareTimelineSection(lines: string[]): { start: number; end: number } | null {
+  // A nonblank prefix exists exactly when the first content line precedes i.
+  const firstContent = lines.findIndex(line => line.trim().length > 0);
   let inFence = false;
   for (let i = 0; i < lines.length; i++) {
     const fence = /^\s*(`{3,}|~{3,})/.exec(lines[i]);
@@ -583,8 +586,7 @@ function findBareTimelineSection(lines: string[]): { start: number; end: number 
     }
     if (inFence) continue;
     if (!/^##\s+(timeline|history)\b/i.test(lines[i].trim())) continue;
-    const beforeContent = lines.slice(0, i).join('\n').trim();
-    if (beforeContent.length === 0) continue;
+    if (i <= firstContent) continue;
 
     // Lookahead: section extent + timeline shape. Any non-blank line that is
     // neither a dated bullet nor a continuation of one (incl. fence openers)
