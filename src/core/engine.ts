@@ -1,3 +1,4 @@
+import type { PageSummary } from './utils.ts';
 import type { EmbeddingPage } from './embed-skip.ts';
 import type {
   Page, PageInput, PageFilters, GetPageOpts,
@@ -8,9 +9,7 @@ import type {
   ChronicleTimelineRow, ChronicleTimelineOpts, LastSeenResult,
   OntologyObservationInput, OntologyMergeResult, OntologyValue, OntologyDimensionStat,
   OntologyConflict, OntologyReadOpts,
-  RawData,
-  PageVersion,
-  BrainStats, BrainHealth,
+  RawData, PageVersion, BrainStats, BrainHealth,
   IngestLogEntry, IngestLogInput,
   EngineConfig,
   CodeEdgeInput, CodeEdgeResult,
@@ -892,6 +891,7 @@ export interface BrainEngine {
    * v0.26.5: by default `listPages` excludes soft-deleted rows. Set
    * `filters.includeDeleted: true` to surface them.
    */
+  listPages(filters: PageFilters, projection: 'summary'): Promise<PageSummary[]>;
   listPages(filters?: PageFilters): Promise<Page[]>;
   /** Live pages in listPages order, without transferring their bodies. */
   listEmbeddingPages(opts: { limit: number; sourceId?: string }): Promise<EmbeddingPage[]>;
@@ -917,9 +917,9 @@ export interface BrainEngine {
    * v0.31.8 (D12): `opts.sourceId` scopes the result to a single source
    * (used by the source-aware reconcileLinks path so wikilink resolution
    * doesn't span unrelated sources). When omitted, returns the union of
-   * slugs across every source (pre-v0.31.8 behavior).
+   * slugs across every source. If candidates are supplied, return only matches.
    */
-  getAllSlugs(opts?: { sourceId?: string }): Promise<Set<string>>;
+  getAllSlugs(opts?: { sourceId?: string; candidates?: string[] }): Promise<Set<string>>;
 
   /**
    * v0.32.8: cross-source page enumeration. Returns one row per (slug,

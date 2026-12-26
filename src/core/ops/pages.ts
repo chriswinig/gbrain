@@ -744,13 +744,16 @@ async function runAutoLink(
     { globalBasename },
   );
 
-  // Resolve which targets exist (skip refs to non-existent pages to avoid FK
-  // violation churn in addLink). One getAllSlugs call upfront, O(1) lookup.
-  // v0.31.8 (D12): scoped to the source when opts.sourceId is set so wikilink
-  // resolution doesn't span unrelated sources.
-  const allSlugs = await engine.getAllSlugs(sourceOpts);
+  // Check both endpoints in one source-scoped read. Even with no references
+  // we still reconcile below so removing the last link clears stale edges.
+  const endpoints = new Set<string>();
+  for (const c of candidates) {
+    endpoints.add(c.targetSlug);
+    if (c.fromSlug) endpoints.add(c.fromSlug);
+  }
+  const existing = await engine.getAllSlugs({ ...sourceOpts, candidates: [...endpoints] });
   const valid = candidates.filter(c =>
-    allSlugs.has(c.targetSlug) && (!c.fromSlug || allSlugs.has(c.fromSlug))
+    existing.has(c.targetSlug) && (!c.fromSlug || existing.has(c.fromSlug))
   );
 
   // Split candidates by direction. Outgoing (fromSlug === slug or unset) are
@@ -1075,7 +1078,7 @@ const list_pages: Operation = {
       updated_after: typeof p.updated_after === 'string' ? p.updated_after : undefined,
       sort,
       ...scope,
-    });
+    }, 'summary');
     const truncated = rows.length > limit;
     const pages = truncated ? rows.slice(0, limit) : rows;
     // Warn only when the caller's limit was NOT honored (unset → default 50):

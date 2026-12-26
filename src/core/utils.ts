@@ -113,6 +113,21 @@ function readOptionalDate(raw: unknown): Date | null | undefined {
   return new Date(raw as string);
 }
 
+// Shared by both engines. Only list_pages requests this narrower projection.
+export type PageSummary = Pick<Page, 'slug' | 'source_id' | 'type' | 'title' | 'updated_at' | 'deleted_at'>;
+export const PAGE_SUMMARY_COLUMNS = 'p.slug, p.source_id, p.type, p.title, p.updated_at, p.deleted_at';
+
+export function rowToPageSummary(row: Record<string, unknown>): PageSummary {
+  return {
+    slug: row.slug as string,
+    source_id: row.source_id as string,
+    type: row.type as string,
+    title: row.title as string,
+    updated_at: new Date(row.updated_at as string),
+    deleted_at: readOptionalDate(row.deleted_at),
+  };
+}
+
 export function rowToPage(row: Record<string, unknown>): Page {
   const deletedAt = readOptionalDate(row.deleted_at);
   const effectiveDate = readOptionalDate(row.effective_date);

@@ -1323,6 +1323,25 @@ describeBoth('Engine parity — unscoped getPage multi-source tiebreak', () => {
     await teardownDB();
   }, 30_000);
 
+  test('summary and candidate reads preserve source visibility on both engines', async () => {
+    for (const eng of [pgEngine, pgliteEngine]) {
+      const candidates = ['tiebreak/with-default', 'tiebreak/no-default', 'missing', 'tiebreak/no-default'];
+      expect(await eng.getAllSlugs({ candidates, sourceId: 'archive' })).toEqual(new Set([candidates[0]]));
+      expect(await eng.getAllSlugs({ candidates })).toEqual(new Set(candidates.slice(0, 2)));
+      expect(await eng.getAllSlugs({ candidates: [] })).toEqual(new Set());
+      const filters = { sourceIds: ['archive', 'work'], slugPrefix: 'tiebreak/' };
+      const summaries = await eng.listPages(filters, 'summary');
+      expect(summaries.map(r => r.title).sort()).toEqual(['archive row', 'work row']);
+      for (const row of summaries) {
+        const full = await eng.getPage(row.slug, { sourceId: row.source_id });
+        expect(full?.title).toBe(row.title);
+        if (!full) throw new Error(`Missing page ${row.slug}`);
+        expect(row.updated_at).toEqual(full.updated_at);
+        expect(row).not.toHaveProperty('compiled_truth');
+      }
+    }
+  });
+
   test('listEmbeddingPages scopes duplicate slugs without fetching bodies', async () => {
     for (const eng of [pgEngine, pgliteEngine]) {
       const rows = await eng.listEmbeddingPages({ sourceId: 'archive', limit: 100 });

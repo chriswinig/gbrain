@@ -186,6 +186,13 @@ Now I'm meeting with [Bob](people/bob).
     links = await engine.getLinks('notes/test');
     expect(links.length).toBe(1);
     expect(links[0].to_slug).toBe('people/bob');
+
+    // An empty candidate set must still reconcile the last stale edge.
+    await putOp.handler(makeContext(), {
+      slug: 'notes/test',
+      content: '---\ntype: concept\ntitle: Test Note\n---\nNo more links.',
+    });
+    expect(await engine.getLinks('notes/test')).toEqual([]);
   });
 
   test('auto-timeline: put_page extracts + inserts timeline entries', async () => {

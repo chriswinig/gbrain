@@ -63,6 +63,19 @@ const testPage: PageInput = {
 describe('PGLiteEngine: Pages', () => {
   beforeEach(truncateAll);
 
+  test('summary pages and candidate slugs retain their distinct soft-delete rules', async () => {
+    await engine.putPage('test/keep', testPage);
+    await engine.putPage('test/gone', testPage);
+    await engine.softDeletePage('test/gone', { sourceId: 'default' });
+    expect(await engine.getAllSlugs({ candidates: ['test/gone', 'test/missing'] }))
+      .toEqual(new Set(['test/gone']));
+    expect((await engine.listPages({}, 'summary')).map(p => p.slug)).toEqual(['test/keep']);
+    const [gone] = await engine.listPages({ includeDeleted: true, slugPrefix: 'test/g' }, 'summary');
+    expect(gone.deleted_at).toBeInstanceOf(Date);
+    expect(gone).not.toHaveProperty('frontmatter');
+    expect((await engine.listPages())[0].compiled_truth).toBe(testPage.compiled_truth);
+  });
+
   test('listEmbeddingPages omits bodies and keeps only the skip marker and wrapping metadata', async () => {
     await engine.putPage('test/first', { ...testPage, frontmatter: { embed_skip: false, other: 'omit' } });
     await engine.putPage('test/second', { ...testPage, frontmatter: { embed_skip: null } });

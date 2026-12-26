@@ -86,7 +86,7 @@ import type {
   DomainBankSampleOpts, CorpusSampleOpts, DomainBankRow,
   EnrichCandidatesOpts, EnrichCandidate,
 } from './types.ts';
-import { validateSlug, contentHash, isBlankBody, rowToPage, rowToStalePage, rowToChunk, rowToSearchResult, isUndefinedTableError, warnOncePerProcess } from './utils.ts';
+import { validateSlug, contentHash, isBlankBody, type PageSummary, PAGE_SUMMARY_COLUMNS, rowToPageSummary, rowToPage, rowToStalePage, rowToChunk, rowToSearchResult, isUndefinedTableError, warnOncePerProcess } from './utils.ts';
 import { executeRawJsonb, type SqlValue } from './sql-query.ts';
 import { sanitizeForJsonb, buildLinkRows, buildTimelineRows } from './batch-rows.ts';
 import { PAGE_SORT_SQL, MIN_ENTITY_PAGES_FOR_COVERAGE } from './types.ts';
@@ -1945,7 +1945,9 @@ export class PGLiteEngine implements BrainEngine {
     return rows;
   }
 
-  async listPages(filters?: PageFilters): Promise<Page[]> {
+  listPages(filters: PageFilters, projection: 'summary'): Promise<PageSummary[]>;
+  listPages(filters?: PageFilters): Promise<Page[]>;
+  async listPages(filters?: PageFilters, projection?: 'summary'): Promise<PageSummary[]> {
     const limit = filters?.limit || 100;
     const offset = filters?.offset || 0;
 
@@ -2012,29 +2014,25 @@ export class PGLiteEngine implements BrainEngine {
     const orderBy = PAGE_SORT_SQL[sortKey];
 
     const { rows } = await this.db.query(
-      `SELECT p.* FROM pages p ${tagJoin} ${whereSql}
+      `SELECT ${projection === 'summary' ? PAGE_SUMMARY_COLUMNS : 'p.*'} FROM pages p ${tagJoin} ${whereSql}
        ORDER BY ${orderBy} ${limitSql}`,
       params
     );
 
-    return (rows as Record<string, unknown>[]).map(rowToPage);
+    const records = rows as Record<string, unknown>[];
+    return projection === 'summary' ? records.map(rowToPageSummary) : records.map(rowToPage);
   }
 
-  async getAllSlugs(opts?: { sourceId?: string }): Promise<Set<string>> {
-    // v0.31.8 (D12): when opts.sourceId is set, return only that source's
-    // slugs (used by reconcileLinks so wikilink resolution doesn't span
-    // unrelated sources). Without opts, returns the union across sources
-    // (pre-v0.31.8 behavior — preserved for callers that still expect the
-    // brain-wide slug index, e.g. extract.ts's link resolver).
-    if (opts?.sourceId) {
-      const { rows } = await this.db.query(
-        'SELECT slug FROM pages WHERE source_id = $1',
-        [opts.sourceId]
-      );
-      return new Set((rows as { slug: string }[]).map(r => r.slug));
-    }
-    const { rows } = await this.db.query('SELECT slug FROM pages');
-    return new Set((rows as { slug: string }[]).map(r => r.slug));
+  async getAllSlugs(opts?: { sourceId?: string; candidates?: string[] }): Promise<Set<string>> {
+    if (opts?.candidates?.length === 0) return new Set();
+    const params: unknown[] = [];
+    const where = ['true'];
+    if (opts?.sourceId) where.push(`source_id = $${params.push(opts.sourceId)}`);
+    if (opts?.candidates) where.push(`slug = ANY($${params.push(opts.candidates)}::text[])`);
+    const { rows } = await this.db.query<{ slug: string }>(
+      `SELECT slug FROM pages WHERE ${where.join(' AND ')}`, params,
+    );
+    return new Set(rows.map(r => r.slug));
   }
 
   async listAllPageRefs(): Promise<Array<{ slug: string; source_id: string }>> {
