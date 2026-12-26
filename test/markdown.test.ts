@@ -110,6 +110,22 @@ Content
 });
 
 describe('splitBody', () => {
+  test('a leading rule counts as content for a later rule', () => {
+    const prefix = ' \t\n---\n## History\nprose';
+    expect(splitBody(prefix + '\n---\n## Timeline')).toEqual({
+      compiled_truth: prefix,
+      timeline: '## Timeline',
+    });
+  });
+
+  test('skip a whitespace-prefixed first heading but allow a later timeline', () => {
+    const prefix = '\u00a0\n## History\n- 2020: First';
+    expect(splitBody(prefix + '\n## Timeline\n- 2021: Later')).toEqual({
+      compiled_truth: prefix,
+      timeline: '## Timeline\n- 2021: Later',
+    });
+  });
+
   test('splits at <!-- timeline --> sentinel', () => {
     const body = 'Above the line\n\n<!-- timeline -->\n\nBelow the line';
     const { compiled_truth, timeline } = splitBody(body);
