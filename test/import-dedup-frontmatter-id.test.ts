@@ -25,6 +25,7 @@ import { describe, test, expect, beforeAll, afterAll, beforeEach } from 'bun:tes
 import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import { MIGRATIONS } from '../src/core/migrate.ts';
 import { PGLiteEngine } from '../src/core/pglite-engine.ts';
 import { importFromFile } from '../src/core/import-file.ts';
 import { resetPgliteState } from './helpers/reset-pglite.ts';
@@ -220,6 +221,41 @@ describe('findDuplicatePage engine method', () => {
     });
     const r = await engine.findDuplicatePage!('default', { hash: 'zzz', frontmatterId: 'external-uuid' });
     expect(r?.slug).toBe('alpha/note');
+  });
+
+  test('v136 indexes live external IDs and can be reapplied over long IDs', async () => {
+    const index = 'pages_dedup_fm_id_idx';
+    const migration = MIGRATIONS.find(m => m.version === 136)!;
+    expect(migration.transaction).toBe(false);
+    const [row] = await engine.executeRaw<{ indexdef: string }>(
+      'SELECT indexdef FROM pg_indexes WHERE tablename = $1 AND indexname = $2', ['pages', index],
+    );
+    expect(row.indexdef).toContain('hashtext');
+    expect(row.indexdef).toContain('deleted_at IS NULL');
+    expect(row.indexdef).toContain('IS NOT NULL');
+
+    // A raw B-tree key could reject existing, incompressible external IDs.
+    const id = Array.from({ length: 256 }, () => crypto.randomUUID()).join('');
+    await engine.putPage('alpha/first', {
+      type: 'concept', title: 'First', compiled_truth: 'a', frontmatter: { id }, content_hash: 'one',
+    });
+    await engine.executeRaw('DROP INDEX pages_dedup_fm_id_idx');
+    await migration.handler!(engine);
+    await migration.handler!(engine);
+    expect(await engine.findDuplicatePage('default', { hash: 'new', frontmatterId: id + 'x' })).toBeNull();
+    expect((await engine.findDuplicatePage('default', { hash: 'new', frontmatterId: id }))?.slug).toBe('alpha/first');
+  });
+
+  test('earliest match across ID and hash wins, ignoring tombstones and other sources', async () => {
+    const page = { type: 'concept', title: 'First', compiled_truth: 'first', frontmatter: { id: 'ref' } };
+    await engine.putPage('alpha/first', page);
+    await engine.putPage('alpha/second', { ...page, frontmatter: {}, content_hash: 'later' });
+    const opts = { hash: 'later', frontmatterId: 'ref' };
+    expect((await engine.findDuplicatePage('default', opts))?.slug).toBe('alpha/first');
+    expect(await engine.findDuplicatePage('another', opts)).toBeNull();
+    await engine.softDeletePage('alpha/first');
+    expect((await engine.findDuplicatePage('default', opts))?.slug).toBe('alpha/second');
+    expect(await engine.findDuplicatePage('default', { hash: 'new', frontmatterId: 'ref' })).toBeNull();
   });
 
   test('soft-deleted rows excluded from results', async () => {

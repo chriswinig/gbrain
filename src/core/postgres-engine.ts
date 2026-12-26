@@ -1268,7 +1268,10 @@ export class PostgresEngine implements BrainEngine {
         SELECT id, slug FROM pages
         WHERE source_id = ${sourceId}
           AND deleted_at IS NULL
-          AND (content_hash = ${opts.hash} OR (frontmatter->>'id' = ${fmId} AND ${fmId}::text IS NOT NULL))
+          AND (content_hash = ${opts.hash} OR (
+            hashtext(frontmatter->>'id') = hashtext(${fmId}::text)
+            AND frontmatter->>'id' = ${fmId}
+          ))
         ORDER BY id
         LIMIT 1
       `;

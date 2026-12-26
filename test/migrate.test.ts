@@ -718,6 +718,7 @@ describe('migrate — DROP INDEX CONCURRENTLY invalid-remnant cleanup (#1178, fi
     { version: 103, indexName: 'content_chunks_stale_idx' },
     { version: 104, indexName: 'pages_atom_source_hash_idx' },
     { version: 112, indexName: 'pages_links_extracted_at_idx' },
+    { version: 136, indexName: 'pages_dedup_fm_id_idx' },
   ];
 
   test('no DO $$ ... EXECUTE .DROP INDEX CONCURRENTLY. shape remains anywhere in migrate.ts', async () => {

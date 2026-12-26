@@ -6008,6 +6008,28 @@ export const MIGRATIONS: Migration[] = [
         WHERE expired_at IS NULL;
     `,
   },
+  {
+    version: 136,
+    name: 'pages_dedup_frontmatter_id',
+    idempotent: true,
+    // v97 covers only the content_hash side of findDuplicatePage's OR.
+    // Keep the other key bounded even for arbitrarily long JSON IDs. Both
+    // engines recheck exact text equality after the hashtext prefilter.
+    sql: '',
+    transaction: false,
+    handler: async (engine) => {
+      const postgres = engine.kind === 'postgres';
+      if (postgres) {
+        await dropInvalidConcurrentIndex(engine, 136, 'pages_dedup_fm_id_idx');
+      }
+      await engine.runMigration(
+        136,
+        `CREATE INDEX ${postgres ? 'CONCURRENTLY ' : ''}IF NOT EXISTS pages_dedup_fm_id_idx
+           ON pages (source_id, hashtext(frontmatter->>'id'))
+           WHERE deleted_at IS NULL AND (frontmatter->>'id') IS NOT NULL;`
+      );
+    },
+  },
 ];
 
 export const LATEST_VERSION = MIGRATIONS.length > 0

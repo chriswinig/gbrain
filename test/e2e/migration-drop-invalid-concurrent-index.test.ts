@@ -118,4 +118,23 @@ describeE2E('migration invalid-remnant recovery (#1178)', () => {
 
     expect(await isIndexValid('pages_links_extracted_at_idx')).toBe(true);
   });
+
+  test('v136 rebuilds an invalid index and retains exact external ID matching', async () => {
+    const name = 'pages_dedup_fm_id_idx';
+    const engine = getEngine();
+    await plantInvalidIndex(name, 'CREATE INDEX pages_dedup_fm_id_idx ON pages (source_id)');
+    const migration = MIGRATIONS.find(m => m.version === 136)!;
+    await migration.handler!(engine);
+    expect(await isIndexValid(name)).toBe(true);
+    const before = await indexOid(name);
+    await migration.handler!(engine);
+    expect(await indexOid(name)).toBe(before);
+
+    await engine.putPage('dedup/first', {
+      type: 'concept', title: 'First', compiled_truth: 'text', frontmatter: { id: 'external' },
+    });
+    expect((await engine.findDuplicatePage('default', { hash: 'new', frontmatterId: 'external' }))?.slug)
+      .toBe('dedup/first');
+    expect(await engine.findDuplicatePage('default', { hash: 'new' })).toBeNull();
+  });
 });
