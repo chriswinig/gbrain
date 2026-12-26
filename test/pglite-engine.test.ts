@@ -63,6 +63,25 @@ const testPage: PageInput = {
 describe('PGLiteEngine: Pages', () => {
   beforeEach(truncateAll);
 
+  test('listEmbeddingPages omits bodies and keeps only the skip marker and wrapping metadata', async () => {
+    await engine.putPage('test/first', { ...testPage, frontmatter: { embed_skip: false, other: 'omit' } });
+    await engine.putPage('test/second', { ...testPage, frontmatter: { embed_skip: null } });
+    await engine.putPage('test/deleted', testPage);
+    await engine.softDeletePage('test/deleted', { sourceId: 'default' });
+    await engine.executeRaw(`UPDATE pages SET contextual_retrieval_mode = 'title',
+      updated_at = now() - interval '1 day' WHERE slug = 'test/first'`);
+
+    const rows = await engine.listEmbeddingPages({ limit: 10, sourceId: 'default' });
+    expect(rows.map(r => r.slug)).toEqual(['test/second', 'test/first']);
+    expect(rows[0].frontmatter).toEqual({ embed_skip: null });
+    expect(rows[1]).toEqual({
+      source_id: 'default', slug: 'test/first', title: testPage.title,
+      contextual_retrieval_mode: 'title', frontmatter: { embed_skip: false },
+    });
+    expect(await engine.listEmbeddingPages({ limit: 1 })).toEqual(rows.slice(0, 1));
+    expect(await engine.listEmbeddingPages({ limit: 10, sourceId: 'other' })).toEqual([]);
+  });
+
   test('putPage + getPage round trip', async () => {
     const page = await engine.putPage('test/hello', testPage);
     expect(page.slug).toBe('test/hello');

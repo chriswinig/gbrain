@@ -1,3 +1,4 @@
+import type { EmbeddingPage } from './embed-skip.ts';
 import type {
   Page, PageInput, PageFilters, GetPageOpts,
   Chunk, ChunkInput, StaleChunkRow, StalePageRow, ChunklessPageRow,
@@ -892,6 +893,8 @@ export interface BrainEngine {
    * `filters.includeDeleted: true` to surface them.
    */
   listPages(filters?: PageFilters): Promise<Page[]>;
+  /** Live pages in listPages order, without transferring their bodies. */
+  listEmbeddingPages(opts: { limit: number; sourceId?: string }): Promise<EmbeddingPage[]>;
   /**
    * Fuzzy slug resolver.
    *

@@ -96,7 +96,7 @@ import { buildSourceFactorCase, buildHardExcludeClause, buildVisibilityClause, b
 import { unverifiedExtractionFragment } from './extraction-review.ts';
 import { shouldExcludeFromOrphanReporting, loadOrphanPolicyOverrides } from './orphan-policy.ts';
 import { LINK_EXTRACTOR_VERSION_TS } from './link-extraction.ts';
-import { EMBED_SKIP_FILTER_FRAGMENT } from './embed-skip.ts';
+import { type EmbeddingPage, EMBEDDING_PAGE_COLUMNS, EMBED_SKIP_FILTER_FRAGMENT } from './embed-skip.ts';
 import { QUARANTINE_FILTER_FRAGMENT } from './quarantine.ts';
 import {
   normalizeEngineColumn,
@@ -1932,6 +1932,17 @@ export class PGLiteEngine implements BrainEngine {
       [canonicalSlug, sourceId, phantomSlug],
     );
     return { migrated: rows.length };
+  }
+
+  async listEmbeddingPages({ limit, sourceId }: { limit: number; sourceId?: string }): Promise<EmbeddingPage[]> {
+    const scope = sourceId ? 'AND p.source_id = $2' : '';
+    const { rows } = await this.db.query<EmbeddingPage>(
+      `SELECT ${EMBEDDING_PAGE_COLUMNS} FROM pages p
+       WHERE p.deleted_at IS NULL ${scope}
+       ORDER BY ${PAGE_SORT_SQL.updated_desc} LIMIT $1`,
+      sourceId ? [limit, sourceId] : [limit],
+    );
+    return rows;
   }
 
   async listPages(filters?: PageFilters): Promise<Page[]> {

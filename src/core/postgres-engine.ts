@@ -91,7 +91,7 @@ import { DELETE_BATCH_SIZE } from './engine-constants.ts';
 import { SOURCE_CONFIG_OBJECT_SQL } from './source-config-sql.ts';
 import { shouldExcludeFromOrphanReporting, loadOrphanPolicyOverrides } from './orphan-policy.ts';
 import { LINK_EXTRACTOR_VERSION_TS } from './link-extraction.ts';
-import { EMBED_SKIP_FILTER_FRAGMENT } from './embed-skip.ts';
+import { type EmbeddingPage, EMBEDDING_PAGE_COLUMNS, EMBED_SKIP_FILTER_FRAGMENT } from './embed-skip.ts';
 import { QUARANTINE_FILTER_FRAGMENT } from './quarantine.ts';
 import * as factsImpl from './postgres-engine/facts.ts';
 import type { PgFactsDeps } from './postgres-engine/facts.ts';
@@ -1544,6 +1544,16 @@ export class PostgresEngine implements BrainEngine {
         AND expired_at IS NULL
     `;
     return { migrated: result.count ?? 0 };
+  }
+
+  async listEmbeddingPages({ limit, sourceId }: { limit: number; sourceId?: string }): Promise<EmbeddingPage[]> {
+    return this.withScopedReadTransaction(undefined, sourceId, async (tx) => {
+      const scope = sourceId ? tx`AND p.source_id = ${sourceId}` : tx``;
+      return tx<EmbeddingPage[]>`
+        SELECT ${tx.unsafe(EMBEDDING_PAGE_COLUMNS)} FROM pages p
+        WHERE p.deleted_at IS NULL ${scope}
+        ORDER BY ${tx.unsafe(PAGE_SORT_SQL.updated_desc)} LIMIT ${limit}`;
+    });
   }
 
   async listPages(filters?: PageFilters): Promise<Page[]> {

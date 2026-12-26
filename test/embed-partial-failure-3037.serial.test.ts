@@ -127,11 +127,11 @@ describe('#3037 — one bad chunk no longer darkens its page', () => {
     expect(stamps).toHaveLength(0);
   });
 
-  test('--all: same isolation on the listPages path', async () => {
+  test('--all: same isolation on the listEmbeddingPages path', async () => {
     oneBadChunkBehavior();
     const upsertCalls: Array<{ slug: string; chunks: any[] }> = [];
     const engine = mockEngine({
-      listPages: async () => [{ slug: 'poisoned-page', source_id: 'default' }],
+      listEmbeddingPages: async () => [{ slug: 'poisoned-page', source_id: 'default' }],
       getChunks: async () => THREE_CHUNKS,
       upsertChunks: async (slug: string, chunks: any[]) => { upsertCalls.push({ slug, chunks }); },
     });
