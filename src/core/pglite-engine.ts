@@ -1650,7 +1650,10 @@ export class PGLiteEngine implements BrainEngine {
     const sql = `SELECT id, slug FROM pages
        WHERE source_id = $1
          AND deleted_at IS NULL
-         AND (content_hash = $2 OR (frontmatter->>'id' = $3 AND $3 IS NOT NULL))
+         AND (content_hash = $2 OR (
+           hashtext(frontmatter->>'id') = hashtext($3::text)
+           AND frontmatter->>'id' = $3
+         ))
        ORDER BY id
        LIMIT 1`;
     const { rows } = await this.db.query(sql, [sourceId, opts.hash, fmId]);
