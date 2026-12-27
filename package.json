@@ -53,7 +53,7 @@
     "@aws-sdk/client-s3": "^3.1028.0",
     "@dqbd/tiktoken": "^1.0.22",
     "@electric-sql/pglite": "0.4.3",
-    "@modelcontextprotocol/sdk": "^1.0.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "gray-matter": "^4.0.3",
     "marked": "^18.0.0",
     "openai": "^4.0.0",
@@ -71,5 +71,11 @@
   "trustedDependencies": [
     "@electric-sql/pglite"
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "overrides": {
+    "body-parser": "2.4.0",
+    "cross-spawn": "7.1.2",
+    "hono": "4.13.28",
+    "proxy-addr": "2.0.8"
+  }
 }
