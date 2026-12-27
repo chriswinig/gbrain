@@ -32,7 +32,7 @@
     "@anthropic-ai/sdk": "^0.30.0",
     "@aws-sdk/client-s3": "^3.1028.0",
     "@electric-sql/pglite": "^0.4.4",
-    "@modelcontextprotocol/sdk": "^1.0.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "gray-matter": "^4.0.3",
     "openai": "^4.0.0",
     "pgvector": "^0.2.0",
@@ -44,6 +44,10 @@
   "license": "MIT",
   "overrides": {
     "fast-uri": "3.1.6",
-    "qs": "6.16.0"
+    "qs": "6.16.0",
+    "body-parser": "2.4.0",
+    "cross-spawn": "7.1.2",
+    "hono": "4.13.28",
+    "proxy-addr": "2.0.8"
   }
 }
